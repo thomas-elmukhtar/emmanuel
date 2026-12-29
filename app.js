@@ -1,7 +1,7 @@
 /* ============ CONFIG: edit everything here ============ */
 const CONFIG = {
   fontUrl: "",   // e.g. "assets/MyCoptic.ttf" (empty = use the @font-face in styles.css)
-  modelUrl: "",  // e.g. "assets/sweatshirt.glb" (.glb or .gltf; empty = placeholder)
+  modelUrl: "assets/sweatshirt.glb",  // e.g. "assets/sweatshirt.glb" (.glb or .gltf; empty = placeholder)
 
   // Small verse under the hero. Paste your approved text here.
   heroVerse: { text: 'لأَنَّهُ يُولَدُ لَنَا وَلَدٌ وَنُعْطَى ابْنًا، وَتَكُونُ الرِّيَاسَةُ عَلَى كَتِفِهِ، وَيُدْعَى اسْمُهُ عَجِيبًا، مُشِيرًا، إِلَهًا قَدِيرًا، أَبًا أَبَدِيًّا، رَئِيسَ السَّلاَمِ.', reference: "(إش 9: 6)" },
@@ -131,7 +131,7 @@ const name = $("h1");
 name.setAttribute("aria-label", "Ⲉⲙⲙⲁⲛⲟⲩⲏⲗ");
 name.replaceChildren(...[...name.textContent].map((c, i) => {
   const s = el("span", "", c);
-  s.style.animationDelay = 0.25 + i * 0.05 + "s";
+  s.style.animationDelay = 0.05 + i * 0.025 + "s";
   return s;
 }));
 
@@ -155,6 +155,45 @@ for (const [key, [label, path]] of Object.entries(icons)) {
 
 /* 3D viewer */
 const stage = $("#stage");
+
+// drag helper: sideways rotates, up/down still scrolls the page (iOS needs the touch events)
+function drag(node, turn, hold) {
+  let lastX = null, startX = 0, startY = 0, axis = null;
+  const release = () => { lastX = null; hold(false); };
+  node.addEventListener("touchstart", (e) => {
+    startX = lastX = e.touches[0].clientX; startY = e.touches[0].clientY; axis = null; hold(true);
+  }, { passive: true });
+  node.addEventListener("touchmove", (e) => {
+    const { clientX: x, clientY: y } = e.touches[0];
+    const dx = Math.abs(x - startX), dy = Math.abs(y - startY);
+    if (!axis && Math.max(dx, dy) > 4) axis = dx > dy * 0.8 ? "x" : "y";
+    if (axis !== "x") return;
+    e.preventDefault();
+    turn((x - lastX) * 0.8); lastX = x;
+  }, { passive: false });
+  node.addEventListener("touchend", release);
+  node.addEventListener("touchcancel", release);
+  node.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
+    lastX = e.clientX; hold(true); node.setPointerCapture(e.pointerId);
+  });
+  node.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch" && lastX !== null) { turn((e.clientX - lastX) * 0.6); lastX = e.clientX; }
+  });
+  node.addEventListener("pointerup", (e) => { if (e.pointerType !== "touch") release(); });
+}
+
+function viewButtons(show) {
+  const views = el("div", "views");
+  for (const [label, deg] of [["الضهر", 180], ["القدام", 0]]) {
+    const btn = el("button", "", label);
+    btn.type = "button";
+    btn.onclick = () => show(deg);
+    views.append(btn);
+  }
+  return views;
+}
+
 function placeholder() {
   const shape = "M75 30Q100 48 125 30L155 40L188 150L164 158L146 95L146 165L54 165L54 95L36 158L12 150L45 40Z";
   const ghost = el("div", "ghost"), spin = el("div", "spin");
@@ -163,42 +202,118 @@ function placeholder() {
   }
   ghost.append(spin);
   stage.replaceChildren(ghost);
-  stage.tabIndex = 0;
-  stage.setAttribute("role", "img");
-  stage.setAttribute("aria-label", "مجسم مؤقت للقطعة");
-  let angle = -20, lastX = null;
-  const turn = (d) => spin.style.setProperty("--a", (angle += d) + "deg");
-  stage.onpointerdown = (e) => { lastX = e.clientX; stage.setPointerCapture(e.pointerId); };
-  stage.onpointermove = (e) => { if (lastX !== null) { turn((e.clientX - lastX) * 0.6); lastX = e.clientX; } };
-  stage.onpointerup = stage.onpointercancel = () => (lastX = null);
-  stage.onkeydown = (e) => {
-    if (e.key === "ArrowLeft") turn(-15);
-    if (e.key === "ArrowRight") turn(15);
-  };
+  let angle = -20;
+  drag(ghost, (d) => spin.style.setProperty("--a", (angle += d) + "deg"), (on) => ghost.classList.toggle("held", on));
 }
-function loadModel() {
+
+// Small built-in WebGL viewer for the sweatshirt model: no external library needed
+async function cutoutViewer(buffer, json, binStart) {
+  const canvas = el("canvas", "shirt"), gl = canvas.getContext("webgl");
+  if (!gl || !gl.getExtension("OES_element_index_uint")) throw new Error("WebGL unavailable");
+  const view = (i) => ({ start: binStart + json.bufferViews[i].byteOffset, length: json.bufferViews[i].byteLength });
+  const program = gl.createProgram();
+  for (const [type, code] of [
+    [gl.VERTEX_SHADER, "attribute vec3 p;attribute vec2 u;uniform float a;uniform vec2 s;varying vec2 v;void main(){float x=p.x*cos(a)+p.z*sin(a),z=p.z*cos(a)-p.x*sin(a);v=u;gl_Position=vec4(x*s.x,p.y*s.y,-z*.5,1.-z*.35);}"],
+    [gl.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;varying vec2 v;void main(){vec4 c=texture2D(t,v);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,1.);}"],
+  ]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, code); gl.compileShader(shader); gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program); gl.useProgram(program);
+  const buf = (target, accessor) => {
+    const a = json.accessors[accessor], v = view(a.bufferView), b = gl.createBuffer();
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, new Uint8Array(buffer, v.start, v.length), gl.STATIC_DRAW);
+    return { b, count: a.count, type: a.componentType };
+  };
+  const parts = await Promise.all(json.meshes[0].primitives.map(async (prim) => {
+    const material = json.materials[prim.material];
+    const source = json.textures[material.pbrMetallicRoughness.baseColorTexture.index].source;
+    const v = view(json.images[source].bufferView), img = new Image();
+    img.src = URL.createObjectURL(new Blob([new Uint8Array(buffer, v.start, v.length)], { type: "image/png" }));
+    await img.decode();
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    return {
+      tex,
+      pos: buf(gl.ARRAY_BUFFER, prim.attributes.POSITION),
+      uv: buf(gl.ARRAY_BUFFER, prim.attributes.TEXCOORD_0),
+      idx: buf(gl.ELEMENT_ARRAY_BUFFER, prim.indices),
+    };
+  }));
+  const box = json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
+  const width = box.max[0] - box.min[0], height = box.max[1] - box.min[1];
+  const locP = gl.getAttribLocation(program, "p"), locU = gl.getAttribLocation(program, "u");
+  gl.enableVertexAttribArray(locP); gl.enableVertexAttribArray(locU);
+  gl.enable(gl.DEPTH_TEST);
+
+  let angle = 180, target = null, held = false, idleSince = 0, last = 0, visible = true;
+  const stop = () => { idleSince = performance.now(); };
+  drag(canvas, (d) => { angle += d; target = null; stop(); }, (on) => { held = on; stop(); });
+  const frame = (now) => {
+    const dt = Math.min(50, now - last); last = now;
+    if (target !== null) angle += (target - angle) * Math.min(1, dt / 150);
+    else if (!calm && !held && now - idleSince > 2500) angle += dt * 0.014; // slow showcase turn
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+    const k = Math.min(w / (width * 1.08), h / (height * 1.12));
+    gl.uniform2f(gl.getUniformLocation(program, "s"), (2 * k) / w, (2 * k) / h);
+    gl.uniform1f(gl.getUniformLocation(program, "a"), (angle * Math.PI) / 180);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    for (const part of parts) {
+      gl.bindTexture(gl.TEXTURE_2D, part.tex);
+      gl.bindBuffer(gl.ARRAY_BUFFER, part.pos.b); gl.vertexAttribPointer(locP, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, part.uv.b); gl.vertexAttribPointer(locU, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.idx.b);
+      gl.drawElements(gl.TRIANGLES, part.idx.count, part.idx.type, 0);
+    }
+    if (visible) requestAnimationFrame(frame);
+  };
+  stage.replaceChildren(canvas, viewButtons((deg) => {
+    target = deg + 360 * Math.round((angle - deg) / 360); // shortest way round
+    stop();
+  }));
+  new IntersectionObserver(([entry]) => {
+    const was = visible; visible = entry.isIntersecting;
+    if (visible && !was) requestAnimationFrame(frame);
+  }).observe(stage);
+  requestAnimationFrame(frame);
+}
+
+// any other .glb / .gltf you swap in later is shown with <model-viewer>
+function libraryViewer() {
   const script = el("script");
   script.type = "module";
   script.src = "https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js";
   script.onerror = placeholder;
   document.head.append(script);
   const viewer = el("model-viewer");
-  const attrs = { src: CONFIG.modelUrl, alt: "مجسم ثلاثي الأبعاد للقطعة", "camera-controls": "", "touch-action": "pan-y", "disable-zoom": "", "shadow-intensity": "1", ...(calm ? {} : { "auto-rotate": "", "auto-rotate-delay": "1500", "rotation-per-second": "14deg" }) };
+  const attrs = { src: CONFIG.modelUrl, alt: "مجسم ثلاثي الأبعاد للقطعة", "camera-controls": "", "touch-action": "pan-y", "disable-zoom": "", ...(calm ? {} : { "auto-rotate": "" }) };
   for (const [k, v] of Object.entries(attrs)) viewer.setAttribute(k, v);
   viewer.addEventListener("error", placeholder);
   stage.replaceChildren(viewer);
 }
-placeholder();
-if (CONFIG.modelUrl) {
-  // load the 3D library only when the visitor gets close
-  new IntersectionObserver(([entry], io) => {
-    if (!entry.isIntersecting) return;
-    io.disconnect();
-    stage.onpointerdown = stage.onpointermove = stage.onkeydown = null;
-    stage.removeAttribute("role"); stage.removeAttribute("tabindex");
-    loadModel();
-  }, { rootMargin: "400px" }).observe(stage);
+
+async function loadModel() {
+  try {
+    const buffer = await (await fetch(CONFIG.modelUrl)).arrayBuffer();
+    const data = new DataView(buffer);
+    if (data.getUint32(0, true) !== 0x46546c67) return libraryViewer();
+    const length = data.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, length)));
+    if (json.asset.generator !== "cutout") return libraryViewer();
+    await cutoutViewer(buffer, json, 20 + length + 8);
+  } catch (error) {
+    console.warn("3D model not shown:", error);
+    placeholder();
+  }
 }
+
+placeholder();
+if (CONFIG.modelUrl) loadModel();
 
 /* Stars + scroll depth */
 const canvas = $("#stars"), ctx = canvas.getContext("2d");
