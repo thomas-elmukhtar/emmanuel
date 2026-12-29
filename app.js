@@ -35,7 +35,7 @@ const CONFIG = {
 
   credit: "هذه الصفحة جزء تفاعلي من القطعة، نتأمل من خلالها في ميلاد السيد المسيح ونستفيد منه: الله صار معنا.",
   author: "",
-  authorCoptic: "Ⲑⲱⲙⲁⲥ",
+  authorCoptic: ":wmac",
 
   links: {
     snapchat:  "https://www.snapchat.com/add/toma153mk", 
@@ -79,7 +79,7 @@ CONFIG.verses.forEach((v, i) => {
   btn.setAttribute("aria-controls", "panel" + i);
   btn.append(el("span", "ref", v.reference), el("span", "plus"));
   panel.id = "panel" + i;
-  inner.append(el("h3", "", "تفسير الآباء"));
+  inner.append(el("h3", "", "التفسير"));
   // blank line = new block; a line starting with — is the author
   v.commentary.split(/\n\s*\n/).forEach((block) => {
     const [body, author] = block.split("\n— ");
@@ -88,6 +88,18 @@ CONFIG.verses.forEach((v, i) => {
     if (author) q.append(el("cite", "", author));
     inner.append(q);
   });
+  const rest = [...inner.children].slice(2); // after the heading and first passage
+  if (rest.length) {
+    const box = el("div"), more = el("button", "more", "اقرأ المزيد");
+    more.type = "button";
+    box.hidden = true;
+    box.append(...rest);
+    more.onclick = () => {
+      box.hidden = !box.hidden;
+      more.textContent = box.hidden ? "اقرأ المزيد" : "عرض أقل";
+    };
+    inner.append(box, more);
+  }
   btn.onclick = () => btn.setAttribute("aria-expanded", card.classList.toggle("open"));
   wrap.append(inner); panel.append(wrap);
   card.append(btn, marked("verse", v.text), panel);
@@ -116,10 +128,10 @@ if (CONFIG.nativityImage) {
 
 /* Emmanuel letter by letter */
 const name = $("h1");
-name.setAttribute("aria-label", name.textContent);
+name.setAttribute("aria-label", "Ⲉⲙⲙⲁⲛⲟⲩⲏⲗ");
 name.replaceChildren(...[...name.textContent].map((c, i) => {
   const s = el("span", "", c);
-  s.style.animationDelay = 1.3 + i * 0.09 + "s";
+  s.style.animationDelay = 0.25 + i * 0.05 + "s";
   return s;
 }));
 
@@ -204,20 +216,29 @@ function resize() {
 }
 function draw(time) {
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = ctx.strokeStyle = "#fff";
   for (const s of stars) {
     const y = (((s.y - (calm ? 0 : scrollY * (0.05 + s.z * 0.2))) % h) + h) % h;
-    ctx.globalAlpha = 0.2 + s.z * 0.4 + (calm ? 0 : Math.sin(time / 900 + s.t) * 0.15);
+    const a = 0.2 + s.z * 0.4 + (calm ? 0 : Math.sin(time / 900 + s.t) * 0.18);
+    ctx.globalAlpha = a;
     ctx.fillRect(s.x, y, 0.6 + s.z, 0.6 + s.z);
+    if (s.z > 0.95) { // a few tiny four-point glints
+      const r = 3 + a * 4;
+      ctx.globalAlpha = a * 0.5;
+      ctx.fillRect(s.x - r, y + 0.5, r * 2 + 1.5, 0.6);
+      ctx.fillRect(s.x + 0.5, y - r, 0.6, r * 2 + 1.5);
+    }
   }
 }
 const title = $("#title");
 let queued = false;
 const star = $(".star"), spot = $("#starSpot"), fade = $("#topfade");
 // the star rides up with the hero and eases into place at the top
-let eased = scrollY, starTop = 0, running = false;
-function paintStar() {
-  eased += (scrollY - eased) * (calm ? 1 : 0.14);
+let eased = scrollY, starTop = 0, running = false, lastPaint = 0;
+function paintStar(now) {
+  const dt = now && lastPaint ? Math.min(50, now - lastPaint) : 16;
+  lastPaint = now || 0;
+  eased += (scrollY - eased) * (calm ? 1 : 1 - Math.exp(-dt / 120));
   const d = starTop - eased - 8;
   // soft landing: no hard stop when it reaches the top
   const y = 8 + (d > 80 ? d : d > -80 ? (d + 80) ** 2 / 320 : 0);
@@ -227,6 +248,7 @@ function paintStar() {
   star.style.transform = `translate3d(-50%, ${y - (star.clientHeight * (1 - s)) / 2}px, 0) scale(${s}) rotate(${calm ? 0 : p * 90}deg)`;
   fade.style.opacity = p;
   running = Math.abs(scrollY - eased) > 0.3;
+  if (!running) lastPaint = 0;
   if (running) requestAnimationFrame(paintStar);
 }
 function moveStar() {

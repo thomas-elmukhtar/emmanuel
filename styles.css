@@ -1,6 +1,6 @@
 /* ── Custom Coptic font: put your file in assets/ (or change the path in CONFIG.fontUrl).
       Use a Unicode Coptic font, otherwise the fallback shows. ── */
-@font-face{font-family:"CopticCustom";src:url("assets/coptic.woff2") format("woff2"),url("assets/coptic.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"CopticCustom";src:url("assets/coptic.ttf") format("truetype");font-display:block}
 
 :root{--bg1:#070A12;--bg2:#0D1321;--ink:#F2F0EA;--mute:#98A2B8;--gold:#CDB483;--line:#ffffff1a;
   --title-font:"CopticCustom","Noto Sans Coptic",serif;color-scheme:dark}
@@ -139,3 +139,37 @@ footer{padding-top:0}
 #social a:hover,#social a:active{color:var(--bg1);background:var(--gold)}
 #authorCoptic{font-size:1.5rem}
 .author{justify-content:center}
+
+/* Fonts: Coptic title, Ruqaa for headings, one reading face */
+@font-face{font-family:"ArAllah";src:url("assets/allah.ttf");font-weight:700;font-display:swap}
+@font-face{font-family:"ArVerse";src:url("assets/verse.otf");font-display:swap}
+body{font-family:"ArVerse",system-ui,sans-serif}
+.title p,h2{font-family:"ArAllah",serif;font-weight:700}
+h2{font-size:1.9rem}
+#heroVerse,.verse{font-size:1.3rem}
+.inner p{font-size:1.1rem}
+.verse mark{font-weight:400}
+.title p{font-size:clamp(2.8rem,13vw,4.2rem)}
+
+/* deep-space background: soft light above, warm horizon below */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(90% 45% at 50% 0,#2b3f7a40,transparent 70%),
+  radial-gradient(120% 40% at 50% 108%,#cdb48326,transparent 70%),
+  linear-gradient(180deg,var(--bg1),var(--bg2))}
+body{background:transparent}
+/* living star: floats, rays turn slowly, halo breathes */
+.star{animation:fall 2.2s cubic-bezier(.2,.7,.2,1) both,float 5s 2.2s ease-in-out infinite;overflow:visible}
+.star path{animation:spin 24s linear infinite}
+.star path:last-of-type{animation:spin 16s linear infinite reverse}
+.star circle{animation:breathe 3.6s ease-in-out infinite}
+@keyframes float{50%{translate:0 -7px}}
+@keyframes spin{to{rotate:360deg}}
+@keyframes breathe{50%{scale:1.35;opacity:.25}}
+.star path:first-of-type{animation:sway-ray 7s ease-in-out infinite alternate}
+@keyframes sway-ray{from{rotate:-7deg}to{rotate:7deg}}
+.card .more{display:block;width:auto;margin:4px auto 0;padding:6px 20px;border:1px solid #cdb48366;border-radius:99px;font-size:.95rem;font-weight:400}
+/* quicker opening */
+.star{animation:fall 1.1s cubic-bezier(.2,.7,.2,1) both,float 5s 1.1s ease-in-out infinite}
+.title p{animation-delay:.6s}
+#heroVerse{animation-delay:.85s}
+.hero h1::before{animation:glow 1s .3s ease-in both}
