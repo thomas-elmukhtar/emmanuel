@@ -1,0 +1,141 @@
+/* ── Custom Coptic font: put your file in assets/ (or change the path in CONFIG.fontUrl).
+      Use a Unicode Coptic font, otherwise the fallback shows. ── */
+@font-face{font-family:"CopticCustom";src:url("assets/coptic.woff2") format("woff2"),url("assets/coptic.ttf") format("truetype");font-display:swap}
+
+:root{--bg1:#070A12;--bg2:#0D1321;--ink:#F2F0EA;--mute:#98A2B8;--gold:#CDB483;--line:#ffffff1a;
+  --title-font:"CopticCustom","Noto Sans Coptic",serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg1)}
+body{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:var(--ink);line-height:1.9;overflow-x:hidden;
+  background:linear-gradient(180deg,var(--bg1),var(--bg2))}
+#stars{position:fixed;inset:0;width:100%;height:100lvh;pointer-events:none}
+main,footer{position:relative;width:min(100% - 40px,620px);margin-inline:auto}
+
+.hero{min-height:92svh;display:grid;place-content:center;text-align:center;perspective:900px}
+.title{transform-style:preserve-3d;will-change:transform,opacity;
+  transform:translateY(calc(var(--s,0)*90px)) rotateX(calc(var(--s,0)*35deg + var(--ry,0deg))) scale(calc(1 - var(--s,0)*.15));
+  opacity:calc(1 - var(--s,0))}
+.star{width:clamp(70px,22vw,110px);display:block;position:fixed;top:env(safe-area-inset-top,0px);left:50%;z-index:3;pointer-events:none;transform-origin:center;animation:fall 2.2s cubic-bezier(.2,.7,.2,1) both,twinkle 4s 2.2s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.7;scale:.94}}
+#heroVerse{margin:34px auto 0;max-width:30ch;color:var(--mute);font-size:.95rem;font-weight:300;line-height:2;animation:in 1.4s 2.3s both}
+#heroVerse cite{display:block;margin-top:6px;color:var(--gold);font-style:normal;font-size:.85rem}
+h1{font:400 clamp(2.4rem,12vw,6rem)/1.6 var(--title-font);text-shadow:0 1px 0 #b9b6ae,0 3px 0 #4a4d5a,0 24px 50px #000;animation:in 1.4s 1.6s cubic-bezier(.2,.8,.2,1) both}
+.title p{font-weight:300;font-size:clamp(1.15rem,5vw,1.6rem);color:var(--gold);transform:translateZ(50px);animation:in 1.4s 1.9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes in{from{opacity:0;translate:0 30px;scale:.92}}
+
+section{padding-block:3vh}
+h2{font-size:1.25rem;font-weight:400;text-align:center;margin-bottom:28px}
+[data-reveal]{opacity:0;translate:0 36px;transition:opacity .8s,translate .8s cubic-bezier(.2,.8,.2,1),border-color .4s}
+[data-reveal].seen{opacity:1;translate:0}
+
+/* Verse cards */
+.card{border:1px solid var(--line);border-radius:24px;background:linear-gradient(160deg,#ffffff12,#ffffff05);margin-bottom:18px;padding:22px}
+.card.open{border-color:#cdb48377}
+.card button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;color:var(--gold);font:inherit;font-weight:600;text-align:start;cursor:pointer}
+.plus{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid #cdb48366;display:grid;place-items:center;transition:rotate .35s,background .35s,color .35s}
+.plus::before{content:"+";font-size:1.5rem;font-weight:300;line-height:1}
+.open .plus{rotate:45deg;background:var(--gold);color:var(--bg1)}
+.verse{font-size:1.25rem;line-height:2.2;margin-top:14px}
+mark{background:none;color:var(--gold);font-weight:600;text-shadow:0 0 14px #cdb48388}
+.panel{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .45s ease,visibility .45s}
+.panel>div{overflow:hidden;min-height:0}
+.open .panel{grid-template-rows:1fr;visibility:visible}
+.inner{padding-top:18px;margin-top:18px;border-top:1px solid var(--line);opacity:0;transition:opacity .45s}
+.open .inner{opacity:1}
+.inner h3{font-size:.95rem;color:var(--mute);margin-bottom:12px}
+.inner p{white-space:pre-line}
+.plain,.quote{margin-bottom:14px}
+.quote{background:#070a1299;border-radius:16px;padding:16px 18px;border-inline-start:2px solid var(--gold)}
+cite{display:block;font-style:normal;color:var(--gold);font-size:.85rem;margin-top:8px}
+.source{color:var(--mute);font-size:.8rem}
+
+/* 3D viewer: both real model and placeholder fill the same stage */
+.stage{height:min(70svh,520px);position:relative;touch-action:pan-y;cursor:grab;user-select:none}
+.stage:active{cursor:grabbing}
+model-viewer{width:100%;height:100%;--poster-color:transparent}
+.ghost{position:absolute;inset:0;display:grid;place-items:center;perspective:1000px}
+.spin{width:min(100%,360px);aspect-ratio:1;position:relative;transform-style:preserve-3d;transform:rotateY(var(--a,-20deg))}
+.spin svg{position:absolute;inset:0;width:100%;height:100%;fill:#18213a;stroke:#cdb48366;stroke-width:1}
+.hint{text-align:center;color:var(--mute);font-size:.85rem}
+
+footer{text-align:center;padding:8vh 0 calc(40px + env(safe-area-inset-bottom))}
+#credit{color:var(--mute);font-size:.85rem;margin-bottom:20px}
+#social{display:flex;justify-content:center;gap:8px}
+#social a{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--mute);transition:.25s}
+#social a:hover{color:var(--ink);background:#ffffff10;translate:0 -3px}
+#social a:active{scale:.9;color:var(--gold)}
+#social svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+@keyframes fall{from{opacity:0;translate:0 -40vh;scale:.3}}
+/* Emmanuel: large, gold, letter by letter */
+.hero h1{font-size:clamp(2.8rem,13.5vw,7.5rem);white-space:nowrap;text-shadow:none;animation:none;background:radial-gradient(closest-side,#cdb48340,transparent)}
+h1 span{display:inline-block;background:linear-gradient(#fff 25%,var(--gold) 80%);-webkit-background-clip:text;background-clip:text;color:transparent;animation:letter .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes letter{from{opacity:0;translate:0 24px;scale:1.5}}
+/* Nativity picture */
+.nativity{position:relative;aspect-ratio:4/5;border-radius:24px;overflow:hidden;display:grid;place-items:center;border:1px solid var(--line);color:var(--mute);margin-bottom:4vh}
+.nativity img{width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+#starSpot{height:clamp(70px,22vw,110px);margin-bottom:10px}
+.topfade{position:fixed;inset:0 0 auto;height:96px;z-index:2;opacity:0;pointer-events:none;background:linear-gradient(var(--bg1) 35%,transparent)}
+.author{display:flex;justify-content:center;align-items:baseline;gap:12px;margin-bottom:18px;color:var(--ink);font-weight:600}
+#authorCoptic{font-family:var(--title-font);color:var(--gold);font-weight:400;font-size:1.15rem}
+/* picture melts into the sky, no frame */
+.nativity:has(img){border:0;border-radius:0;aspect-ratio:auto}
+.nativity img{-webkit-mask-image:radial-gradient(closest-side,#000 68%,transparent);mask-image:radial-gradient(closest-side,#000 68%,transparent)}
+#author{border-inline-end:1px solid var(--gold);padding-inline-end:14px}
+.divider{display:flex;align-items:center;justify-content:center;gap:16px;margin:5vh 0;color:var(--gold);font-size:.9rem}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#cdb48366,transparent)}
+.divider span+span{border-inline-start:1px solid #cdb48366;padding-inline-start:16px}
+#social a{border:1px solid #cdb48355}
+/* gentle showcase sway; pauses while touched */
+.spin{animation:sway 6s ease-in-out infinite alternate}
+.stage:active .spin{animation-play-state:paused}
+@keyframes sway{from{rotate:y -28deg;translate:0 -4px}to{rotate:y 28deg;translate:0 4px}}
+/* hero hierarchy: Emmanuel first, then God with us, then the verse */
+.hero{min-height:100svh;padding-block:24px 6vh}
+.hero h1{width:100vw;margin:3vh calc(50% - 50vw) 0;font-size:3.4rem;line-height:1.6}
+.title p{font-size:clamp(2rem,9vw,3rem);font-weight:600;color:var(--ink);margin-top:1vh}
+#heroVerse{margin-top:9vh;max-width:32ch;color:#f2f0eadd;font-size:1.12rem;line-height:2.3}
+#heroVerse cite{margin-top:12px}
+/* section separators: thicker, centered, equal spacing */
+.divider{width:68%;height:2px;margin:6vh auto;gap:0;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold) 30%,var(--gold) 70%,transparent)}
+.divider::before,.divider::after{content:none}
+.nativity{margin-bottom:0}
+footer{padding-top:0}
+/* holy family floating in a soft golden light */
+.nativity:has(img){overflow:visible;background:radial-gradient(closest-side,#cdb48355,#cdb48318 60%,transparent);padding:8% 0}
+.nativity img{-webkit-mask-image:none;mask-image:none;height:auto;filter:saturate(.9)}
+#signature{width:110px;height:auto;align-self:center}
+#signature[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .title,[data-reveal]{transform:none;opacity:1;translate:0}
+}
+
+.nativity img{filter:none}
+
+/* backlight fades in together with the letters */
+.hero h1{background:none;position:relative;isolation:isolate}
+.hero h1::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(closest-side,#cdb48340,transparent);animation:glow 1.8s 1.4s ease-in both}
+@keyframes glow{from{opacity:0}}
+
+.star{will-change:transform}
+/* round nativity icon, no frame */
+.nativity:has(img){background:none;padding:0;overflow:visible}
+.nativity img{border-radius:50%;box-shadow:0 0 60px #cdb48340}
+/* signature sits on the right, beside the name */
+.author{flex-wrap:wrap;justify-content:flex-start}
+#signature{width:130px}
+#author{border:0;padding:0}
+
+/* signature | Coptic name */
+.author{align-items:center;gap:16px}
+#author:empty{display:none}
+#signature{width:150px;border-inline-end:1px solid var(--gold);padding-inline-end:16px;box-sizing:content-box}
+/* modern solid icons */
+#social{gap:12px}
+#social a{width:52px;height:52px;border:1px solid #ffffff14;background:linear-gradient(160deg,#ffffff1c,#ffffff05);box-shadow:inset 0 1px 0 #ffffff1f,0 8px 20px #0006;color:var(--ink)}
+#social svg{width:24px;height:24px;fill:currentColor;stroke:none;fill-rule:evenodd}
+#social a:hover,#social a:active{color:var(--bg1);background:var(--gold)}
+#authorCoptic{font-size:1.5rem}
+.author{justify-content:center}
